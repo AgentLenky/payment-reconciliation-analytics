@@ -1,54 +1,66 @@
+<div align="center">
+
 # Payment Reconciliation Analytics
 
-![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL%20%2F%20Supabase-3ECF8E?style=flat-square&logo=postgresql&logoColor=white)
-![Power BI](https://img.shields.io/badge/Power%20BI-F2C811?style=flat-square&logo=powerbi&logoColor=black)
+**Automated SQL reconciliation & Power BI reporting across internal payment records, PSP settlements, and bank statements.**
 
-End-to-end payment reconciliation project that detects discrepancies across internal payment records, payment service provider (PSP) reports, and bank statements. **All data is synthetic.**
+*All data in this repository is synthetic.*
+
+<p>
+  <img src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python" />
+  <img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL" />
+  <img src="https://img.shields.io/badge/Supabase-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white" alt="Supabase" />
+  <img src="https://img.shields.io/badge/Power%20BI-F2C811?style=for-the-badge&logo=powerbi&logoColor=black" alt="Power BI" />
+</p>
+
+<p>
+  <a href="#key-metrics">Metrics</a> •
+  <a href="#pipeline-architecture">Architecture</a> •
+  <a href="#reconciliation-results">Results</a> •
+  <a href="#how-to-reproduce">Reproduce</a> •
+  <a href="#project-structure">Structure</a>
+</p>
+
+</div>
+
+---
+
+## Dashboard Preview
 
 ![Payment Reconciliation Dashboard](assets/dashboard.png)
 
 ## Key Metrics
 
-| Metric | Value |
-|---|---|
-| Payment attempts | 1,000 (906 Captured, 94 Declined) |
-| Captured volume | $233,370.94 USD |
-| PSP events | 1,060 |
-| Total PSP fees | $6,966.15 USD |
-| Planted vs. detected exceptions | 21 / 21 (100% match) |
+| Payment Attempts | Captured Volume | Total PSP Fees | Exceptions Detected |
+| :---: | :---: | :---: | :---: |
+| **1,000** *(906 Captured / 94 Declined)* | **$233,370.94 USD** | **$6,966.15 USD** | **21 / 21** *(100% match)* |
 
 ## Business Problem
 
-In payment operations, financial leakage happens silently when systems drift out of sync:
-- **Missing settlements:** a payment is marked `Captured` internally, but never appears in the PSP settlement report.
-- **Fee overcharges:** the PSP charges more than the contracted processing rate.
-- **Payout shortfalls:** the net amount deposited to the bank is lower than the PSP report total.
+In payment operations, revenue leakage happens silently when internal ledgers, payment service provider (PSP) reports, and bank deposits drift out of sync:
+
+- **Missing settlements:** a payment is marked `Captured` internally, yet never appears in the PSP settlement report.
+- **Fee overcharges:** the PSP deducts a higher fee than the contracted processing rate.
+- **Payout shortfalls:** the net deposit arriving at the bank is lower than the expected PSP payout total.
 
 ## Pipeline Architecture
 
-```mermaid
-flowchart LR
-    A["scripts/generate_data.py<br/>(1,000 attempts, 21 planted errors)"] --> B["data/*.csv<br/>(Internal, PSP, Bank, Answer Key)"]
-    B --> C["PostgreSQL / Supabase<br/>(sql/01_schema.sql)"]
-    C --> D["SQL Audits<br/>(sql/03 - sql/06)"]
-    D --> E["data/exceptions.csv<br/>(21 detected exceptions)"]
-    C --> F["Power BI<br/>(powerbi/payment_analytics.pbix)"]
-    E --> F
-```
+![Reconciliation Pipeline Architecture](assets/pipeline.png)
 
 ## Reconciliation Rules
 
-- **Scope:** Only `Captured` payments are expected in the PSP report; `Declined` attempts are excluded.
-- **Expected fee:** `2.9% + $0.30` per settled payment. Processing fees are not refunded on refunds.
-- **Rolling reserve:** `5%` of settled volume, held back from payout and not treated as a fee.
-- **Expected bank payout:** Sum of `net_amount` across all PSP events, reconciled against `bank_statements`.
+| Rule | Definition |
+|---|---|
+| **Matching scope** | Only `Captured` internal payments are expected in the PSP report; `Declined` attempts are excluded. |
+| **Contracted fee** | `2.9% + $0.30` per `Settled` transaction. Processing fees are not returned on refunds. |
+| **Rolling reserve** | `5%` of settled volume is held back as a reserve and excluded from fee calculations. |
+| **Expected payout** | Sum of `net_amount` across all `psp_transactions`, compared against `bank_statements`. |
 
 ## Reconciliation Results
 
-The data generator plants **21** deliberate discrepancies. Running [`sql/06_exceptions.sql`](sql/06_exceptions.sql) returns **21** exceptions with exact category and amount matches against [`data/expected_exceptions.csv`](data/expected_exceptions.csv):
+The synthetic generator intentionally plants **21** discrepancies. Running [`sql/06_exceptions.sql`](sql/06_exceptions.sql) flags **21** exceptions with exact category, reference, and dollar-amount parity against [`data/expected_exceptions.csv`](data/expected_exceptions.csv):
 
-| Check | Cases | Discrepancy, USD | SQL Script |
+| Exception Type | Cases | Discrepancy, USD | Audit Query |
 |---|---:|---:|---|
 | Captured payment missing in PSP report | 10 | 2,603.41 | [`03_missing_in_psp.sql`](sql/03_missing_in_psp.sql) |
 | Fee overcharge | 10 | 5.00 | [`04_fee_audit.sql`](sql/04_fee_audit.sql) |
@@ -56,7 +68,7 @@ The data generator plants **21** deliberate discrepancies. Running [`sql/06_exce
 | **Total** | **21** | **2,633.41** | [`06_exceptions.sql`](sql/06_exceptions.sql) |
 
 <details>
-<summary>View combined exception query (<code>sql/06_exceptions.sql</code>) and sample output</summary>
+<summary><b>View combined SQL audit query (<code>sql/06_exceptions.sql</code>) and sample output</b></summary>
 
 ```sql
 SELECT
@@ -94,7 +106,7 @@ FROM (
 WHERE diff <> 0;
 ```
 
-Sample rows from [`data/exceptions.csv`](data/exceptions.csv):
+Sample rows exported to [`data/exceptions.csv`](data/exceptions.csv):
 
 ```csv
 issue,merchant_reference,amount
@@ -110,12 +122,12 @@ Payout difference,null,25.00
 ## How to Reproduce
 
 1. Run `cd data`, then `python ../scripts/generate_data.py`.
-2. Create the tables in PostgreSQL / Supabase with [`sql/01_schema.sql`](sql/01_schema.sql).
+2. Create the tables in PostgreSQL / Supabase using [`sql/01_schema.sql`](sql/01_schema.sql).
 3. Import the three data CSV files from `data/` (`internal_payments.csv`, `psp_transactions.csv`, `bank_statements.csv` — not `expected_exceptions.csv`, which is the answer key).
-4. Run [`sql/06_exceptions.sql`](sql/06_exceptions.sql) (exported results are saved in [`data/exceptions.csv`](data/exceptions.csv)).
+4. Run [`sql/06_exceptions.sql`](sql/06_exceptions.sql) (exported results are stored in [`data/exceptions.csv`](data/exceptions.csv)).
 
 > [!TIP]
-> [`sql/02_sample_data.sql`](sql/02_sample_data.sql) provides a small 5-transaction hand-checked example to test the logic without importing the full CSV files.
+> [`sql/02_sample_data.sql`](sql/02_sample_data.sql) provides a small 5-transaction hand-checked example to validate the queries without importing the full CSVs.
 
 ## Project Structure
 
@@ -123,7 +135,8 @@ Payout difference,null,25.00
 ├── .gitignore
 ├── README.md
 ├── assets/
-│   └── dashboard.png              # Power BI dashboard screenshot
+│   ├── dashboard.png              # Power BI dashboard screenshot
+│   └── pipeline.png               # Reconciliation pipeline diagram
 ├── data/
 │   ├── bank_statements.csv        # Generated bank statement data
 │   ├── exceptions.csv             # Exported SQL reconciliation exceptions
@@ -145,18 +158,10 @@ Payout difference,null,25.00
     └── supabase_exports/          # Raw Supabase sample table row exports
 ```
 
-## Tools
-
-- **Python:** synthetic dataset generation with deterministic seeding and `Decimal` precision
-- **PostgreSQL (Supabase):** schema constraints, relational joins, and reconciliation queries
-- **Power BI:** executive overview dashboard and exception drill-down
-
-*Built with AI assistance.*
-
 ## Limitations & Next Steps
 
 **Current scope:**
-- Single PSP, single currency (`USD`), and a single bank payout.
+- Single PSP, single currency (`USD`), and a single bank payout batch.
 - Payments are matched by `merchant_reference` only.
 - Duplicate detection and refund matching against internal records are not implemented.
 - The fee audit flags overcharges (`> 0`) only in the combined exception list.
@@ -164,4 +169,10 @@ Payout difference,null,25.00
 **Potential extensions:**
 - Multi-currency FX normalization and multi-PSP fee schedule lookup tables.
 - Duplicate settlement detection and refund-to-original-payment matching.
-- Scheduled daily reconciliation runs with automated Slack/email exception alerts.
+- Automated daily reconciliation runs with Slack or email exception alerts.
+
+---
+
+<div align="center">
+  <sub>Built with Python, PostgreSQL (Supabase), Power BI, and AI assistance.</sub>
+</div>
