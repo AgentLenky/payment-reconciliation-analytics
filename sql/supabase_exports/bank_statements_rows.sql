@@ -1,0 +1,1 @@
+INSERT INTO public.bank_statements (bank_transaction_id, booking_date, amount, currency) VALUES ('BNK001', '2026-12-22', '115.85', 'USD');

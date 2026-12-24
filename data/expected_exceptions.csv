@@ -1,0 +1,22 @@
+issue,merchant_reference,amount
+Missing in PSP,ORD00026,152.25
+Fee overcharge,ORD00031,0.50
+Fee overcharge,ORD00033,0.50
+Fee overcharge,ORD00090,0.50
+Fee overcharge,ORD00096,0.50
+Missing in PSP,ORD00105,336.22
+Missing in PSP,ORD00115,457.86
+Missing in PSP,ORD00143,356.41
+Missing in PSP,ORD00229,450.08
+Missing in PSP,ORD00251,79.96
+Missing in PSP,ORD00282,61.79
+Fee overcharge,ORD00433,0.50
+Fee overcharge,ORD00559,0.50
+Fee overcharge,ORD00605,0.50
+Missing in PSP,ORD00655,270.04
+Fee overcharge,ORD00693,0.50
+Missing in PSP,ORD00755,95.70
+Fee overcharge,ORD00759,0.50
+Missing in PSP,ORD00760,343.10
+Fee overcharge,ORD00914,0.50
+Payout difference,,25.00
